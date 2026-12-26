@@ -1,0 +1,27 @@
+/VERS/2022
+/RUN/OHG_Impact_AMS/1/
+250.00000000000
+/STOP
+#              Emax               Mmax             N_max   Istop_ene  Istop_mass  Istop_kine
+0.000000000000000    0.000000000000000    0.000000000000000    1          1          0
+/MON/ON
+/PRINT/-500/55
+## Advanced Mass Scaling (/AMS): Speedup without adding rigid-body translational inertia error.
+## IMPORTANT: /AMS keyword MUST be placed in the Starter (*_0000.rad) before /END;
+##            the Engine file only activates /DT/AMS/0! NEVER enable /ADYREL during impact.
+## Rule: Validate peak/permanent deflection difference < 3% against standard /DT/NODA/CST run.
+/DT/AMS/0
+#       Scale_factor             T_min
+0.670000000000000    0.002000000000000
+/TFILE/0
+0.100000000000000
+/H3D/DT
+0.000000000000000    1.000000000000000
+/H3D/ELEM/EPSP
+/H3D/ELEM/VONM
+/H3D/NODA/DMASS
+/H3D/NODA/VEL
+/H3D/SHELL/EPSP/NPT=LOWER
+/H3D/SHELL/EPSP/NPT=UPPER
+/H3D/SHELL/TENS/STRESS/NPT=LOWER
+/H3D/SHELL/TENS/STRESS/NPT=UPPER

@@ -1,0 +1,31 @@
+## Template for 10-Drop Dynamic Test Engine Files (_0001.rad .. _0010.rad)
+## For Drop k (k=1..10):
+##   - /RUN/<ModelName>/<k>/
+##   - T_stop = 100.0 * k  (ms)
+##   - /ADYREL MUST stay OFF during impact/rebound [100*(k-1), 100*(k-1)+70],
+##     and activate ONLY in the quiet tail T_start = 100.0 * (k - 1) + 70.0 (ms)!
+##   - Native Radioss 2026.1 /H3D/DT = 1.0 ms (captures exact transient 863/1865 mm clearance peak)
+/VERS/2022
+/RUN/OHG_Dynamic_Baseline/1/
+100.00000000000
+/STOP
+0.000000000000000    0.000000000000000    0.000000000000000    1          1          0
+/MON/ON
+/PRINT/-500/55
+/DT/NODA/CST/0
+0.900000000000000    0.000800000000000    0.000000000000000
+/ADYREL
+70.0
+0.000000000000000    0.000000000000000
+/TFILE/0
+0.100000000000000
+/H3D/DT
+0.000000000000000    1.000000000000000
+/H3D/ELEM/EPSP
+/H3D/ELEM/VONM
+/H3D/NODA/DMASS
+/H3D/NODA/VEL
+/H3D/SHELL/EPSP/NPT=LOWER
+/H3D/SHELL/EPSP/NPT=UPPER
+/H3D/SHELL/TENS/STRESS/NPT=LOWER
+/H3D/SHELL/TENS/STRESS/NPT=UPPER

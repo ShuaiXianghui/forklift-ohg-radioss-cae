@@ -1,0 +1,39 @@
+# ==============================================================================
+# Strict Allowlist .gitignore for Public Forklift OHG Radioss CAE Toolkit
+#
+# Prevents confidential vehicle models, CAD/HyperMesh files, standard/test PDFs,
+# and large Radioss solver outputs from ever being committed accidentally.
+# ==============================================================================
+
+# Ignore everything in the workspace root by default
+/*
+
+# Explicitly track ONLY public portable skill, rules, templates, and generic tools
+!.gitignore
+!README.md
+!AGENTS.md
+!.agents/
+!scripts_hm/
+!templates/
+!tools/
+
+# Exclude vehicle-specific calibration builder scripts inside tools/
+tools/*_benchmark_builder.py
+
+# Exclude caches, temporary files, and stray CAD/CAE/binary artifacts anywhere
+**/__pycache__/
+*.py[cod]
+*.bak
+*.tmp
+*.log
+*.pdf
+*.hm
+*.h3d
+*.mvw
+*.rst
+*.out
+*.sta
+*T01
+*A[0-9][0-9][0-9]
+.DS_Store
+Thumbs.db

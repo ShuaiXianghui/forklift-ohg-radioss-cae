@@ -1,0 +1,26 @@
+/VERS/2022
+/RUN/OHG_Impact_Baseline/1/
+250.00000000000
+/STOP
+#              Emax               Mmax             N_max   Istop_ene  Istop_mass  Istop_kine
+0.000000000000000    0.000000000000000    0.000000000000000    1          1          0
+/MON/ON
+/PRINT/-500/55
+## IMPORTANT: NEVER enable /ADYREL or /DYREL during explicit heavy impact (drains impact KE!)
+## Match dt_min to L_min >= 4.5 mm (c_steel ~ 5423 mm/ms -> dt_nat ~ 0.00075 ms)
+/DT/NODA/CST/0
+#       Scale_factor             T_min           T_init_max
+0.900000000000000    0.000800000000000    0.000000000000000
+/TFILE/0
+0.100000000000000
+## Native Radioss 2026.1 single-file H3D output (1.0 ms interval captures exact transient peak)
+/H3D/DT
+0.000000000000000    1.000000000000000
+/H3D/ELEM/EPSP
+/H3D/ELEM/VONM
+/H3D/NODA/DMASS
+/H3D/NODA/VEL
+/H3D/SHELL/EPSP/NPT=LOWER
+/H3D/SHELL/EPSP/NPT=UPPER
+/H3D/SHELL/TENS/STRESS/NPT=LOWER
+/H3D/SHELL/TENS/STRESS/NPT=UPPER
