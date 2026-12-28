@@ -77,39 +77,55 @@ $$K_1 = \frac{E \cdot A_s}{L_{\text{eff}}},\qquad K_2 = K_3 = \frac{G \cdot A_s}
 
 - Set `Mass = 0.10`, `Inertia = 4.0`, `K4 = 10000`, `K5 = K6 = 25000`, `H1..H6 = 1`, `DeltaMin/DeltaMax = 0.0` (elastic).
 - Set **`ICoG = 3`** on both hole-edge `/RBODY` spiders so hole centers never drift.
-- **CRITICAL for HyperMesh Seam Weld Springs (`/PROP/SPR_BEAM/909`)**: HyperMesh writes `DeltaMin1..3 = -1.25`, `DeltaMax1..3 = +1.25` with `Ifail = 0` (uncoupled failure!) — **ALWAYS clear to `0.0`** unless calibrated weld fracture is explicitly intended!
+- **CRITICAL for HyperMesh Seam Weld Springs (`/PROP/SPR_BEAM/909`)**:
+  - HyperMesh writes `DeltaMin1..3 = -1.25`, `DeltaMax1..3 = +1.25` with `Ifail = 0` (uncoupled failure!) — **ALWAYS clear to `0.0`** unless calibrated weld fracture is explicitly intended!
+  - Bind an off-axis fixed local coordinate system **`/SKEW/FIX/909`** (and tune `Inertia = 0.05`) to eliminate collinear-axis `WARNING 327` and `WARNING 432`:
+```radioss
+/SKEW/FIX/909
+Skew_SeamWeld_OffAxis
+#                 Ox                  Oy                  Oz
+                 0.0                 0.0                 0.0
+#                 X1                  Y1                  Z1
+            0.300000            0.700000            0.648074
+#                 X2                  Y2                  Z2
+            0.919145           -0.393919            0.000000
+```
 
 ---
 
 ## 4. Tied Welds (`/INTER/TYPE2`) — THE GOLDEN RULE
 
-### 4.1 1D Seam/Spot Weld Springs (`SPR_BEAM`) → **MUST USE `Spotflag = 27`!**
+### 4.1 1D Seam/Spot Weld Springs (`SPR_BEAM`) → **MUST USE `Spotflag = 27` & 100-Column `dsearch`!**
 ```radioss
 /INTER/TYPE2/1
 SeamWeld_1DSpring_Spot27
-# grnd_IDs  surf_IDm    Ignore  Spotflag     Level     Idel2             dsearch
-      1022      1021         1        27         0         0             10.0000
+# grnod_id   surf_id    Ignore  Spotflag     Level   Isearch     Idel2                       dsearch
+      1022      1021         1        27         0         0         0                       10.0000
 
 ```
-*(Include the trailing blank Card 2 line to avoid `WARNING 100217`!)*
+*(Exact **100-column** Card 1: `Isearch` at col 51–60, `Idel2` at col 61–70, 10-space blank at col 71–80, **`dsearch` at col 81–100**! Plus the trailing blank Card 2 line to avoid `WARNING 100217` and pass HyperMesh 2026.1 strict import with `0 errors` and `SEARCH DISTANCE = 10.0000`!)*
 - **NEVER use `Spotflag = 25` on 1D spring weld tips** (50 kN benchmark proved `13.9 mm` penetration vs `0.00 mm` for `Spotflag = 27`, and `Spotflag = 27` had LOWER mass scaling `1.45%` than `Spotflag = 25` `1.67%`!).
-- **Prerequisite**: Deduplicate ALL slave nodes across all `TYPE2` sets first so `Spotflag = 27` produces **0** `WARNING 312`.
+- **Prerequisite**: Deduplicate ALL slave nodes across all `TYPE2` sets first and prune/reassign out-of-search boundary nodes so `Spotflag = 27` produces **0** `WARNING 312` and **0** `WARNING 1079`.
 
 ### 4.2 Direct 2D Shell-Edge-to-Shell-Face Tie (NO 1D springs) → `Spotflag = 25` or `27`
 ```radioss
 /INTER/TYPE2/70
 DirectShellTie_Spot25
-# grnd_IDs  surf_IDm    Ignore  Spotflag     Level     Idel2             dsearch
-      1201      1202         1        25         0         0             10.0000
+# grnod_id   surf_id    Ignore  Spotflag     Level   Isearch     Idel2                       dsearch
+      1201      1202         1        25         0         0         0                       10.0000
 #       Fscale_stiff
             1.000000
 ```
 
 ---
 
-## 5. General Contact (`/INTER/TYPE7`) & Solid Exterior Surfaces
+## 5. General Contact (`/INTER/TYPE7`), `/SET/GENERAL` & Solid Exterior Surfaces
 
-- **Solid PART master surface**: MUST use **`/SURF/PART/EXT/<id>`** (plain `/SURF/PART/<id>` throws fatal `ERROR 1104` on solid parts!).
+- **Set Format Consistency (HyperMesh 2026.1 Strict Import)**:
+  - **NEVER mix** `/SET/GENERAL` and legacy `/GRNOD/*` or `/SURF/*` in the same deck if you want HyperMesh 2026.1 (`hmbatch.exe`) to import cleanly!
+  - **Preferred for HyperMesh 2026.1 decks**: Use **pure `/SET/GENERAL`** (`KEY=PART` / `KEY=NODE`, with distinct slave/master set IDs on `TYPE7` such as `812` & `822`) — Radioss 2026.1 automatically extracts exterior facets for solid `PART`s referenced via `/SET/GENERAL`!
+  - **Standalone legacy decks** (using `/GRNOD/*` + `/SURF/*`): Solid `PART` master surfaces MUST use **`/SURF/PART/EXT/<id>`** (plain `/SURF/PART/<id>` throws fatal `ERROR 1104`).
+  - Keep all `/MAT` and `/PROP` cards consolidated in the material/property include (`02_mat_prop_*.inc`) so `radiossblk.exe` does not exit silently.
 - Standard `/INTER/TYPE7`:
 ```radioss
 /INTER/TYPE7/201
@@ -127,18 +143,22 @@ Type7_Impactor_to_OHG
 #    Ifric    Ifiltr               Xfreq     Iform   sens_ID
          0         0                                       2
 ```
-- **Friction (`Fric`)**: Wood-on-steel impactor `0.25` (or `0.30`); OHG self-contact `0.15`; Steel-to-steel mount flanges `0.20` (`Fscalegap=0.5, Gapmin=0.5`).
+- **Friction & `Fscalegap`**:
+  - Wood-on-steel impactor: `Fric = 0.25` (or `0.30`), `Fscalegap = 0.80`, `Gapmin = 1.0`.
+  - OHG self-contact: `Fric = 0.15`, `Fscalegap = 0.80`, `Gapmin = 0.5`.
+  - **Steel-to-steel mount flanges (`Inter 212`)**: `Fric = 0.20`, **`Fscalegap = 1.00`**, `Gapmin = 0.5`, **`Inacti = 6`**, distinct slave/master `/SET/GENERAL` IDs (`812 / 822`) — **NEVER use `Fscalegap = 0.5` on thick mid-surface flanges** (halves true mid-surface gap, collapses potential pairs to `0`, and dumps fake compression into bolts!).
 - **Performance tip**: For 45 kg 10-drop dynamic, put only upper roof/rail parts (`Z_max > Z_roof - 300 mm`) into drop & self-contact `TYPE7` (~2× faster sorting). For 1360 kg heavy impact, include **ALL OHG shell parts** in both `TYPE7` impact and self-contact.
 
 ---
 
-## 6. Loads: 10-Drop Ballistic Launch + Crane Lift vs Heavy Impact
+## 6. Loads: 10-Drop Ballistic Launch + Lift-Before-`/ADYREL` vs Heavy Impact
 
 - **Gravity**: `/FUNCT` constant `0.00981`, `/GRAV` Dir `Z`, `Fscale_Y = -1.0`.
-- **10-Drop (`STAGE_MS = 80.0 ms`, `10` stages = `800 ms`)**:
+- **10-Drop (`STAGE_MS = 100.0 ms`, Stage 10 extended `+20 ms` → `1020 ms` total)**:
   - Drop 1: `/INIVEL/TRA` `Vz = -5.3977` (at `15 mm` gap).
-  - Drops `k = 2..10`: Launch `/IMPVEL` with `Tstart = 0.0`, **`Tstop = 80*(k-1) + 0.5`** (holds `Vz = 0` from `0` to `t0 - 0.1`, ramps to `5.3977` at `t0`, releases at `t0 + 0.5` BEFORE touching roof!).
-  - Drops `k = 1..9`: Crane-lift `/IMPVEL` with `Tstart = 80*k - 8.0`, `Tstop = 1100.0` (ramps `0 → +9.0 mm/ms` over `1 ms`, lifts `+63 mm` clear off roof, returns to `Vz = 0` and holds frozen until end!).
+  - Drops `k = 2..10`: Launch `/IMPVEL` with `Tstart = 0.0`, **`Tstop = 100*(k-1) + 0.5`** (holds `Vz = 0` from `0` to `t0 - 0.1`, ramps to `5.3977` at `t0`, releases at `t0 + 0.5` BEFORE touching roof!).
+  - **ALL 10 Drops (`k = 1..10`, including Drop 10!)**: Crane-lift `/IMPVEL` at **`t_rel = 48.0 ~ 55.5 ms`** (`Tstart = 100*(k-1) + 48.0`, `Tstop = 1200.0`, ramps `0 → +9.0 mm/ms`, lifts **`+60.75 mm`** clear off roof, then holds frozen `Vz = 0`!). Lifting BEFORE `/ADYREL` prevents rebounding block KE from poisoning the global Rayleigh quotient and prevents Drop 10 secondary re-impact.
 - **Engine files**:
-  - **Dynamic (`0001..0010.rad`)**: `/RUN/<name>/<k>/` to `80*k`, `/DT/NODA/CST/0` `0.9  0.0008`, `/ADYREL` ONLY in settling tail `[80*(k-1)+45, 80*k-8]`, `/TFILE/0 0.2`, `/H3D/DT 0.0  2.5`.
-  - **Heavy Impact (`0001.rad`)**: `/RUN/<name>/1/` to `250.0`, `/DT/NODA/CST/0` `0.9  0.0008`, **NO `/ADYREL`**, `/TFILE/0 0.2`, `/H3D/DT 0.0  2.0`.
+  - **Dynamic (`0001..0010.rad`)**: `/RUN/<name>/<k>/` to `100*k` (`1020.0` for `k=10`), `/DT/NODA/CST/0` `0.9  0.00074` (keeps OHG net added mass `≤ 3.1%`), **`/ADYREL` starting at `t_rel = 56.0 ms`** (`100*(k-1) + 56.0`, giving `43.5 ms` pure-OHG damping per drop and `64.0 ms` on Drop 10), `/TFILE/0 0.2`, `/H3D/DT 0.0  2.5`.
+  - **Heavy Impact (`0001.rad`)**: `/RUN/<name>/1/` to `250.0`, `/DT/NODA/CST/0` `0.9  0.00074` (or `0.00080` if OHG net `DM/M < 2%`), **NO `/ADYREL`**, `/TFILE/0 0.2`, `/H3D/DT 0.0  2.0`.
+- **Energy Balance Check (`CE_FRIC` Accounting)**: Radioss `.out` omits sliding friction work `CE_FRIC` from `I-ENERGY` and records `/ADYREL` damping as negative `EXT-WORK` (shrinking the denominator), so healthy runs often display `-15% ~ -20%` raw `.out` `ERROR`. Always verify true error `(IE + KE + CE_FRIC - E0 - EXT_WORK) / E_ref < 2%`, `CE_NORM ≈ 0`, and `HE / IE < 2%` via `parse_t01.py`.

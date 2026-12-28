@@ -1,10 +1,12 @@
 ## Template for 10-Drop Dynamic Test Engine Files (_0001.rad .. _0010.rad)
 ## For Drop k (k=1..10):
 ##   - /RUN/<ModelName>/<k>/
-##   - T_stop = 100.0 * k  (ms)
-##   - /ADYREL MUST stay OFF during impact/rebound [100*(k-1), 100*(k-1)+70],
-##     and activate ONLY in the quiet tail T_start = 100.0 * (k - 1) + 70.0 (ms)!
-##   - Native Radioss 2026.1 /H3D/DT = 1.0 ms (captures exact transient 863/1865 mm clearance peak)
+##   - T_stop = 100.0 * k  (ms); extend Stage 10 to 1020.0 ms for full static equilibrium
+##   - Crane-lift ALL 10 blocks (+60.75 mm, frozen Vz=0) at t_rel = 48.0..55.5 ms
+##   - /ADYREL MUST stay OFF during impact/rebound & lift [100*(k-1), 100*(k-1)+55.5],
+##     and activate ONLY AFTER crane-lift at T_start = 100.0 * (k - 1) + 56.0 (ms)!
+##   - Tighten /DT/NODA/CST to 0.00074 ms if OHG net structural DM/M exceeds 3-4%
+##   - Native Radioss 2026.1 /H3D/DT = 2.5 ms (or 1.0 ms for fine transient clearance)
 /VERS/2022
 /RUN/OHG_Dynamic_Baseline/1/
 100.00000000000
@@ -13,9 +15,9 @@
 /MON/ON
 /PRINT/-500/55
 /DT/NODA/CST/0
-0.900000000000000    0.000800000000000    0.000000000000000
+0.900000000000000    0.000740000000000    0.000000000000000
 /ADYREL
-70.0
+56.0
 0.000000000000000    0.000000000000000
 /TFILE/0
 0.100000000000000

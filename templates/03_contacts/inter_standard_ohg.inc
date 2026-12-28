@@ -58,12 +58,15 @@ OHG_Self_Contact_TYPE7
 ##
 ## 4) Leg Flange-to-Rigid Bench Unilateral Contact (/INTER/TYPE7)
 ##    Allows tension-side uplift (prying action) while preventing bench penetration
+##    CRITICAL: Keep Fscale_gap=1.0 + Inacti=6 (NEVER 0.5 on thick mid-surface flanges,
+##    which collapses contact gap to 0 pairs and dumps fake compression into bolts!).
+##    Use distinct slave/master /SET/GENERAL IDs (e.g., 812 / 822) for HM 2026.1 import.
 /INTER/TYPE7/304
 Flange_to_Bench_Unilateral_TYPE7
 #  Slav_id   Mast_id      Istf      Ithe      Igap                Ibag      Idel     Icurv      Iadm
       9007      9008         4         0         2                   0         2         0         0
 #         Fscale_gap             Gap_max             Fpenmax
-                 0.0                 0.0                 0.8
+              1.0000                 0.0                 0.8
 #              Stmin               Stmax                                   dtmin  Irem_gap   Irem_i2
                  1.0                 0.0
 #              Stfac                Fric              Gapmin              Tstart               Tstop
@@ -81,15 +84,15 @@ Flange_to_Bench_Unilateral_TYPE7
 ##     - NEVER use Spotflag=25 (penalty) on 1D spring weld tips — it allows >10 mm joint slip!
 /INTER/TYPE2/305
 SeamWeld_1DSpring_TYPE2_Spot27
-# grnod_id   surf_id    Ignore  Spotflag     Level     Idel2             dsearch
-      9009      9010         1        27         0         0             10.0000
+# grnod_id   surf_id    Ignore  Spotflag     Level   Isearch     Idel2                       dsearch
+      9009      9010         1        27         0         0         0                       10.0000
 
 ## 5b) Direct Shell-Edge-to-Shell-Face Penalty Tie (/INTER/TYPE2, Spotflag=25, Ignore=1)
 ##     Use ONLY when tying 2D shell nodes directly onto 2D shell surfaces (NO intermediate 1D spring).
 /INTER/TYPE2/307
 DirectShellTie_TYPE2_Spot25
-# grnod_id   surf_id    Ignore  Spotflag     Level     Idel2             dsearch
-      9009      9010         1        25         0         0             10.0000
+# grnod_id   surf_id    Ignore  Spotflag     Level   Isearch     Idel2                       dsearch
+      9009      9010         1        25         0         0         0                       10.0000
 #       Fscale_stiff
                  1.0
 #---1----|----2----|----3----|----4----|----5----|----6----|----7----|----8----|----9----|---10----|

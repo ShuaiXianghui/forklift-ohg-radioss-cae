@@ -1,6 +1,6 @@
 # Portable Prompt Pack — Forklift OHG Dynamic & Impact CAE (Altair Radioss)
 
-> **Usage**: On any computer or with any web LLM (ChatGPT, Claude, DeepSeek, Qwen, Gemini, Kimi), upload this file (or paste it at the start of a new chat) so the AI immediately follows our exact GB/T 5143-2026 + Altair Radioss 2022–2026 CAE workflow and avoids all 12 real-world failure pitfalls.
+> **Usage**: On any computer or with any web LLM (ChatGPT, Claude, DeepSeek, Qwen, Gemini, Kimi), upload this file (or paste it at the start of a new chat) so the AI immediately follows our exact GB/T 5143-2026 + Altair Radioss 2022–2026 CAE workflow and avoids all 16 real-world failure pitfalls.
 
 ---
 
@@ -25,15 +25,17 @@
    - 冲击块：3600(垂直车身纵轴) × 1000(沿车前后) × 250 mm，居中于护顶架顶盖几何中心正上方约 10 mm，重力反标初速（5t 车 10 mm 净空时 Vz = -6.9140 mm/ms）。
    - 合格线：坐驾操作位置护顶架下侧与方向盘上表面净空 ≥ 250 mm（动载与冲击分开仿真时，内部控制目标 ≥ 270 mm）；站驾 ≥ 1625 mm。
 
-【三、绝不能违背的 10 条 Radioss 建模铁律】
-1. 1D 焊缝弹簧（HyperMesh Seam Spring / PROP/SPR_BEAM）的 /INTER/TYPE2 必须设 Spotflag=27、Ignore=1、dsearch=10.0（末尾留空 Card 2），【严禁使用 Spotflag=25】（实测会导致 14 mm 焊缝穿透！）；Spotflag=25 仅用于无 1D 弹簧的壳边对壳面直接绑定。
-2. 必须全自动去重全部 /INTER/TYPE2 重复从节点（按最近主 Part 距离唯一归属），并检查 0 个 TYPE2↔RBODY 从节点重叠，防止 ERROR 1078 和 99.9% 能量爆炸。
-3. 必须清空 HyperMesh 默认焊缝弹簧属性 /PROP/SPR_BEAM 中的 DeltaMin/DeltaMax = ±1.25 mm 为 0.0（Ifail=0 时 ±1.25 mm 会误删焊缝）。
+【三、绝不能违背的 12 条 Radioss 与 HyperMesh 2026.1 建模铁律】
+1. 1D 焊缝弹簧（HyperMesh Seam Spring / PROP/SPR_BEAM）的 /INTER/TYPE2 必须设 Spotflag=27、Ignore=1、严格 100 列格式（补齐 Isearch、Idel2 与 10 列空白使 dsearch=10.0 位于第 81–100 列，末尾留空 Card 2），【严禁使用 Spotflag=25】（实测会导致 14 mm 焊缝穿透！）；Spotflag=25 仅用于无 1D 弹簧的壳边对壳面直接绑定。
+2. 必须全自动去重全部 /INTER/TYPE2 重复从节点（按最近主 Part 距离唯一归属）、清理越界端点（清零 WARNING 1079），并检查 0 个 TYPE2↔RBODY 从节点重叠，防止 ERROR 1078 和 99.9% 能量爆炸。
+3. 必须清空 HyperMesh 默认焊缝弹簧属性 /PROP/SPR_BEAM 中的 DeltaMin/DeltaMax = ±1.25 mm 为 0.0（Ifail=0 时 ±1.25 mm 会误删焊缝），并绑定离轴固定局部系 /SKEW/FIX（Inertia=0.05）清零 WARNING 327/432。
 4. 必须做全车结构图连通性审计，自动揪出漏焊悬空零件并用 TYPE2 补焊。
 5. 钢材塑性与断裂（/MAT/PLAS_JOHNS + /FAIL/BIQUAD）：禁用 M_FLAG=1(C4=0.27)+P_THICKFAIL=0.50；必须用显式韧性大弯参数 C4=0.48(Q235)/0.38(Q355)/0.25(BS600) + P_THICKFAIL=0.80 + 网格尺寸正则化 /FUNCT(EL_REF=5.0)。
 6. 壳属性统一用 Ishell=24, Ismstr=4(大应变), Ish3n=2, N=5, Ithick=1, Iplas=1。
-7. 冲击块转动惯量必须真实：优先用纯六面体实体网格 + 按 Isolid=24 单点体积反标密度 + /RBODY（Mass/J 留空自动算），或手工补齐三维转动惯量 J_XX/J_YY/J_ZZ；实体外表面接触必须用 /SURF/PART/EXT（不能用 /SURF/PART）。
-8. 动载 10 锤禁止持续施压与堆叠假静重：Drops 2–10 发射 /IMPVEL 设 Tstart=0.0 冻结防重力下坠，t0 加速后在 Tstop=t0+0.5 ms（触顶前）提前释放；每锤 80 ms（0–45 ms 自由撞击回弹，45–72 ms 仅在尾段开 /ADYREL 阻尼静置，72–79.5 ms 加不重叠的吊车抬升 /IMPVEL 向上抬高 +63 mm 并冻结，避免 450 kg 叠压顶盖）。
-9. 重物冲击跑单步 250 ms，【严禁开启 /ADYREL】，开启全车 60+ 部件 /INTER/TYPE7 自接触 + 冲击块对全车接触 + 底座钢对钢法兰接触（Inacti=6, Istf=4, Igap=2, Idel=2, Iform=2）。
-10. 安装螺栓用两孔心 /RBODY（ICoG=3）+ 2 节点 /PROP/SPR_BEAM（按 K1=E·As/Leff, K2=K3=G·As/Leff，弹性输出 /TH/SPRING 后处理按 GB/T 3098.1 校核 8.8/10.9 级拉剪联合安全系数）；/DT/NODA/CST 用 0.9 / 0.0008 ms（确保 DM/M < 2%）；交付前必做 Starter 0 Error + 5 ms 冒烟验证。
+7. 冲击块转动惯量必须真实：优先用纯六面体实体网格 + 按 Isolid=24 单点体积反标密度 + /RBODY（Mass/J 留空自动算），或手工补齐三维转动惯量 J_XX/J_YY/J_ZZ；若需兼容 HyperMesh 2026.1 严格导入，全模型统一用纯 /SET/GENERAL（严禁与旧版 /GRNOD、/SURF 混用，TYPE7 主从用不同集合 ID，并将全部 /MAT 与 /PROP 集中在同一 include 中防 radiossblk.exe 静默退出）；独立旧版卡片中实体外表面必须用 /SURF/PART/EXT（不能用 /SURF/PART）。
+8. 底座安装法兰钢对钢接触（TYPE7）：必须用 Fscalegap=1.0 + Inacti=6（严禁在厚板中面法兰上设 Fscalegap=0.5，否则中面间隙减半会导致潜在接触对归零，螺栓承担虚假压缩轴力！）。
+9. 动载 10 锤禁止持续施压、堆叠假静重与未吊离先开阻尼：Drops 2–10 发射 /IMPVEL 设 Tstart=0.0 冻结防重力下坠，t0 加速后在 Tstop=t0+0.5 ms（触顶前）提前释放；每锤 100 ms（第 10 锤延至 1020 ms），全部 10 锤（含第 10 锤）先在 t_rel=48.0–55.5 ms 用不重叠吊离 /IMPVEL 向上抬升 +60.75 mm 并冻结 Vz=0，再于 t_rel=56.0 ms 开启 /ADYREL 进行纯结构阻尼静置（避免飞走木块动能毒化瑞利商和末锤二次撞击）。
+10. 重物冲击跑单步 250 ms，【严禁开启 /ADYREL】，开启全车 60+ 部件 /INTER/TYPE7 自接触 + 冲击块对全车接触 + 底座钢对钢法兰接触（Inacti=6, Istf=4, Igap=2, Idel=2, Iform=2）。
+11. 安装螺栓用两孔心 /RBODY（ICoG=3）+ 2 节点 /PROP/SPR_BEAM（按 K1=E·As/Leff, K2=K3=G·As/Leff，弹性输出 /TH/SPRING 后处理按 GB/T 3098.1 校核 8.8/10.9 级拉剪联合安全系数）；/DT/NODA/CST 按护顶架净重（不含冲击块）控制附加质量 ≤ 3–4%（典型步长 0.00074–0.00080 ms）；交付前必做 Starter 0 Error + HyperMesh hmbatch 0 Error + 5 ms 冒烟验证。
+12. 摩擦耗能与负 ERROR 判据：Radioss .out 默认不将滑移摩擦耗能 CE_FRIC 计入 I-ENERGY，且 /ADYREL 会缩小能量分母，正常算例可能出现 -15% ~ -20% 负 ERROR；绝不可盲目中断，须用 T01 核对扣除 CE_FRIC 后的真实误差 < 2%、CE_NORM ≈ 0、HE/IE < 2%。
 ```

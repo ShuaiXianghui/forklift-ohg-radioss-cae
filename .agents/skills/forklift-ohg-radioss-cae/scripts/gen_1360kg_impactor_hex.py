@@ -202,6 +202,7 @@ def write_impactor_deck(
     part_id: int = 901,
     mat_id: int = 901,
     prop_id: int = 903,
+    use_set_general: bool = False,
 ):
     cx, cy = center_xy
     cz = z_bottom + 0.5 * height_z
@@ -266,16 +267,32 @@ def write_impactor_deck(
     for idx, conn in enumerate(hexes):
         lines.append(fmt_i(base_elem_id + idx) + "".join(fmt_i(base_node_id + c) for c in conn))
 
+    if use_set_general:
+        lines.extend([
+            f"/SET/GENERAL/{grnod_part_id}",
+            "#title",
+            f"Grnod_Impactor_{mass_kg:.0f}kg",
+            "#KEY             ID1       ID2       ID3       ID4       ID5       ID6       ID7       ID8       ID9",
+            f"{'PART':<10s}{part_id:10d}",
+            f"/SET/GENERAL/{grnod_master_id}",
+            "#title",
+            f"Master_Impactor_{mass_kg:.0f}kg",
+            "#KEY             ID1       ID2       ID3       ID4       ID5       ID6       ID7       ID8       ID9",
+            f"{'NODE':<10s}{master_nid:10d}",
+        ])
+    else:
+        lines.extend([
+            f"/GRNOD/PART/{grnod_part_id}",
+            f"Grnod_Impactor_{mass_kg:.0f}kg",
+            fmt_i(part_id),
+            f"/GRNOD/NODE/{grnod_master_id}",
+            f"Master_Impactor_{mass_kg:.0f}kg",
+            fmt_i(master_nid),
+            f"/SURF/PART/EXT/{surf_id}",
+            f"Surf_Impactor_{mass_kg:.0f}kg_Ext",
+            fmt_i(part_id),
+        ])
     lines.extend([
-        f"/GRNOD/PART/{grnod_part_id}",
-        f"Grnod_Impactor_{mass_kg:.0f}kg",
-        fmt_i(part_id),
-        f"/GRNOD/NODE/{grnod_master_id}",
-        f"Master_Impactor_{mass_kg:.0f}kg",
-        fmt_i(master_nid),
-        f"/SURF/PART/EXT/{surf_id}",
-        f"Surf_Impactor_{mass_kg:.0f}kg_Ext",
-        fmt_i(part_id),
         f"/RBODY/{part_id}",
         f"RBODY_Impactor_{mass_kg:.0f}kg",
         "#  node_ID   sens_ID   Skew_ID    Ispher                Mass   grnd_ID     Ikrem      ICoG   surf_ID",
@@ -339,6 +356,8 @@ def main():
     ap.add_argument("--z-bottom", type=float, default=0.0, help="Bottom surface Z in mm.")
     ap.add_argument("--vz", type=float, default=None, help="Optional initial Z velocity in mm/ms.")
     ap.add_argument("--gravity", action="store_true", help="Include global -Z gravity.")
+    ap.add_argument("--use-set-general", action="store_true",
+                    help="Emit /SET/GENERAL instead of /GRNOD and /SURF/PART/EXT (strict HyperMesh 2026.1 compatibility).")
     args = ap.parse_args()
 
     nodes, hexes, stats = build_impactor_hex8(args.length, args.width, args.height)
@@ -354,6 +373,7 @@ def main():
         vz_init=args.vz,
         include_header=not args.no_header,
         include_gravity=args.gravity,
+        use_set_general=args.use_set_general,
     )
     print(f"=== Pure-Hex8 {args.mass:.0f} kg Heavy Impactor Generated ===")
     print(f"Output     : {res['out_path']}")

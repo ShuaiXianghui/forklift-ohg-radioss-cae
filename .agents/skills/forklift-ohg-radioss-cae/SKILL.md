@@ -27,11 +27,16 @@ Read these iron rules before touching any `.rad`/`.inc` file:
 1. **1D Seam-Weld Springs (`SPR_BEAM`) MUST use `TYPE2 Spotflag = 27`**:
    - NEVER use `Spotflag = 25` on 1D spring weld tips (benchmark proved `14 mm`
      joint slip/penetration per seam!). Use `Spotflag = 27`, `Ignore = 1`,
-     `dsearch = 10.0`, plus a blank Card 2 line.
+     exact **100-column `dsearch = 10.0`** (columns `81–100`, including `Isearch`
+     + `Idel2` + 10-space gap for HyperMesh 2026.1 strict import), plus a blank
+     Card 2 line.
+   - Bind an off-axis `/SKEW/FIX` (e.g. `X1=(0.3, 0.7, 0.648074)`, `X2=(0.919145, -0.393919, 0.0)`)
+     with `Inertia = 0.05` on `/PROP/SPR_BEAM` to clear `WARNING 327 / 432`.
    - Use `Spotflag = 25` (`Fscale_stiff = 1.0`) ONLY for direct shell-edge-to-shell-face
      ties with no 1D springs.
    - Deduplicate ALL `/INTER/TYPE2` slave nodes (assign each node strictly to its
-     geometrically closest master `PART`) and verify zero overlap with `/RBODY`
+     geometrically closest master `PART`), prune/reassign stray out-of-search
+     boundary nodes (`0 × WARNING 1079`), and verify zero overlap with `/RBODY`
      slave nodes to prevent `ERROR 1078` and `99.9%` rotational blowup.
    - Clear HyperMesh's default `/PROP/SPR_BEAM` seam-weld `DeltaMin/DeltaMax = ±1.25`
      to `0.0` (with `Ifail = 0`, `±1.25 mm` prematurely deletes welds!).
@@ -40,21 +45,35 @@ Read these iron rules before touching any `.rad`/`.inc` file:
      (falsely severs tubes under bending).
    - Use explicit `C4 = 0.48` (Q235) / `0.38` (Q355) / `0.25` (BS600),
      **`P_THICKFAIL = 0.80`**, and mesh regularization `/FUNCT` (`EL_REF = 5.0 mm`).
-3. **True 3D Rotational Inertia on All Impactors**:
+3. **True 3D Rotational Inertia & Strict HyperMesh 2026.1 Deck Hygiene**:
    - NEVER put lumped `Mass` on a thin-shell `/RBODY` with blank `J_XX/J_YY/J_ZZ`
      (loses 30–78× rotational inertia!).
-   - Prefer generating pure-Hex8 solid rigidized impactors with exact `Isolid=24`
+   - Generate pure-Hex8 solid rigidized impactors with exact `Isolid=24`
      1-point volume-calibrated density so Radioss computes mass & 3D inertia
      automatically (`Mass` & `J` blank).
-4. **10-Drop Zero-Fake-Push Launch + Crane-Lift Removal**:
+   - For strict HyperMesh 2026.1 (`hmbatch.exe` / `radiossblk.exe`) compatibility:
+     use **pure `/SET/GENERAL`** throughout the deck (never mix `/SET/GENERAL`
+     with legacy `/GRNOD/*` or `/SURF/*`; use `/SURF/PART/EXT` only in standalone
+     legacy decks), use distinct slave/master IDs on `TYPE7`, and consolidate all
+     `/MAT` and `/PROP` cards into one include (splitting `/MAT` + `/PROP` into a
+     later geometry include can cause `radiossblk.exe` to exit silently).
+4. **10-Drop Zero-Fake-Push Launch + Lift-Before-`/ADYREL` + Flange `Fscalegap = 1.0`**:
+   - **Mount flange `TYPE7`**: ALWAYS use **`Fscalegap = 1.0` + `Inacti = 6`**
+     (distinct slave/master `/SET/GENERAL` IDs). NEVER use `Fscalegap = 0.5` on
+     thick steel-to-steel flanges (collapses mid-surface gap → `0` contact pairs
+     and transfers fake compressive axial loads into bolts!).
    - Initial gap `~10–15 mm` above roof (never `> 30 mm` air gap or `< 5 mm`
      penetration risk).
    - Drop 1: `/INIVEL/TRA`. Drops 2..10: `/IMPVEL` with `Tstart = 0.0` (freeze
      against gravity), ramp to calibrated `v_launch` at `t0`, and **`Tstop = t0 + 0.5 ms`**
      (releases BEFORE impact — zero fake pushing!).
-   - After each drop rebounds (`0–45 ms`) and settles under `/ADYREL` (`45–72 ms`),
-     add a non-overlapping crane-lift `/IMPVEL` (`72–79.5 ms`, `+9 mm/ms` → `+63 mm`
-     lift, then `Vz = 0`) so finished blocks never stack `450 kg` on the roof.
+   - **Lift ALL 10 blocks BEFORE `/ADYREL`**: Run **`100 ms/drop`** (Stage 10
+     extended to **`1020 ms`**). After impact & rebound (`t_rel = 0–48 ms`),
+     crane-lift EVERY block (`k = 1..10`, including Drop 10!) at **`t_rel = 48.0–55.5 ms`**
+     (`+60.75 mm` lift, then frozen `Vz = 0`), and turn on `/ADYREL` ONLY at
+     **`t_rel = 56.0 ms`** (`43.5 ms` pure-OHG damping per drop, `64.0 ms` on Drop 10).
+     This prevents rebounding block KE from poisoning the global Rayleigh quotient,
+     prevents Drop 10 secondary re-impact, and prevents `450 kg` pile-up.
 5. **Heavy Impact = Pure Ballistic `250 ms` (NO `/ADYREL`)**:
    - Center the `3600 (X) × 1000 (Y) × 250 (Z) mm` load over the OHG roof
      geometric centerline (`GB/T 5143-2026` Fig. 4), `~10 mm` gap, gravity-compensated
@@ -90,10 +109,11 @@ For full tonnage tables, drop-point geometry, and pass/fail criteria, read [gb51
   python scripts/gen_45kg_block_hex.py --mode ten-drop \
       --sip 60 1091.6 1059.3 --z-bottom 2015 --fwd=-Y --include-loads --out 10drop_blocks.rad
   ```
-- **Heavy impact load** (`3600×1000×250 mm`, `1360 kg` / `680 kg` / `340 kg`):
+- **Heavy impact load** (`3600×1000×250 mm`, `1360 kg` / `680 kg` / `340 kg`; add `--use-set-general` for strict HyperMesh 2026.1 `/SET/GENERAL` decks):
   ```bash
   python scripts/gen_1360kg_impactor_hex.py --mass 1360 --center 0 1108 \
-      --z-bottom 2020 --vz -6.9140 --gravity --no-header --out 03_impactor_1360kg_loads.inc
+      --z-bottom 2020 --vz -6.9140 --gravity --no-header --use-set-general \
+      --out 03_impactor_1360kg_loads.inc
   ```
 
 ### Step 3: Audit Raw HyperMesh Export Before Assembly
@@ -103,31 +123,31 @@ When the user exports a meshed `.rad` from HyperMesh (with welds & bolts created
 3. Run a **structural graph connectivity check** (shared nodes + `TYPE2` + `/SPRING` + `/RBODY`) to catch floating/unwelded beams or plates.
 4. Check for **duplicate `/INTER/TYPE2` slave nodes** and `/INTER/TYPE2 ↔ /RBODY` overlaps.
 5. Check exact **air gap** between every drop block / impactor bottom face and local OHG roof height (`target: 10–15 mm`).
-6. Check `INITIAL ADDED MASS ESTIMATION` at `/DT/NODA/CST = 0.0008 ms` (target `DM/M < 2%`).
+6. Check `INITIAL ADDED MASS ESTIMATION` at `/DT/NODA/CST = 0.00074–0.00080 ms`: evaluate added mass against **OHG net structural mass** (excluding rigid impactors!) and tighten CST to `0.00074 ms` if OHG net `DM/M > 3–4%`.
 
 ### Step 4: Assemble Self-Contained Modular `#include` Decks
 Keep raw export untouched and generate two self-contained run folders:
 - `dynamic_10drop/`:
   - `*_0000.rad` (`/VERS/2022`, `kg mm ms`, `#include` 3 modules)
-  - `01_ohg_pedestals_bolts.inc` (cleaned OHG + pedestals + welds + bolts + `ICoG=3` bolt spiders + deduplicated `TYPE2` sets — **shared unchanged with impact!**)
-  - `02_mat_prop_bcs_contacts.inc` (materials, ductile BIQUAD, calibrated bolt `/PROP/SPR_BEAM`, `Spotflag=27` welds, upper-roof `TYPE7` drop & self-contact for 2× speed, mount flange `TYPE7`, pedestal base `/BCS`, `/TH`)
-  - `03_10drop_blocks_loads.inc` (lowered `10–15 mm` gap blocks, `/SURF/PART/EXT`, gravity, calibrated `v_launch` + `Tstop = t0 + 0.5 ms`, crane-lift `/IMPVEL`)
-  - `*_0001.rad .. *_0010.rad` (`80 ms/drop`, `/ADYREL` in `45–72 ms`, `/DT/NODA/CST 0.9 0.0008`, `/H3D/DT 2.5`)
+  - `01_ohg_pedestals_bolts.inc` (cleaned OHG + pedestals + welds + bolts + `ICoG=3` bolt spiders + deduplicated pure `/SET/GENERAL` `TYPE2` sets — **shared unchanged with impact!**)
+  - `02_mat_prop_bcs_contacts.inc` (ALL `/MAT` & `/PROP` consolidated here, ductile BIQUAD, calibrated bolt `/PROP/SPR_BEAM`, off-axis `/SKEW/FIX` seam welds, 100-col `Spotflag=27` welds, upper-roof `TYPE7` drop & self-contact for 2× speed, mount flange `TYPE7` with **`Fscalegap=1.0` + `Inacti=6`**, pedestal base `/BCS`, `/TH`)
+  - `03_10drop_blocks_loads.inc` (lowered `10–15 mm` gap blocks, pure `/SET/GENERAL` or `/SURF/PART/EXT`, gravity, calibrated `v_launch` + `Tstop = t0 + 0.5 ms`, all-10 crane-lift `/IMPVEL` at `t_rel = 48–55.5 ms`)
+  - `*_0001.rad .. *_0010.rad` (`100 ms/drop`, Stage 10 → `1020 ms`, `/ADYREL` starting at `t_rel = 56.0 ms` AFTER lift, `/DT/NODA/CST 0.9 0.00074`, `/H3D/DT 2.5`)
 - `impact_1360kg/`:
   - Same `01_ohg_pedestals_bolts.inc` (unused drop sets stripped)
-  - Full-frame `TYPE7` (all OHG shell parts + self-contact + mount flange + pedestal safety guard)
-  - `03_impactor_1360kg_loads.inc` + single `*_0001.rad` (`250 ms`, **NO `/ADYREL`**, `/H3D/DT 2.0`)
+  - All `/MAT` & `/PROP` (including impactor `/MAT/ELAST/901` & `/PROP/SOLID/903`) consolidated in `02_mat_prop_bcs_contacts_impact.inc`; full-frame `TYPE7` (all OHG shell parts + self-contact + mount flange `Fscalegap=1.0` + pedestal safety guard)
+  - `03_impactor_1360kg_loads.inc` + single `*_0001.rad` (`250 ms`, **NO `/ADYREL`**, `/DT/NODA/CST 0.9 0.00074`, `/H3D/DT 2.0`)
 
 Exact Radioss card layouts are in [radioss_card_cheatsheet.md](./references/radioss_card_cheatsheet.md).
 
 ### Step 5: Mandatory Pre-Release Verification (Never Skip!)
 Before handing any deck to the workstation:
 1. Run [radioss_audit.py](./scripts/radioss_audit.py) (`--model-dir <folder>`): verify `kg-mm-ms`, zero small-strain props, `/FAIL`, `/TH/SPRING`, self-contact, engine versions.
-2. Run **Radioss Starter** (`0 ERROR(S)` required; `0` weld `WARNING 312` required; verify exact `45.000 kg` / `1360.000 kg` mass & 3D inertia in `_0000.out`).
+2. Run **Radioss Starter** (`0 ERROR(S)` required; `0` weld `WARNING 312`, `0 × WARNING 1079/327/432`; verify exact `45.000 kg` / `1360.000 kg` mass, `SEARCH DISTANCE = 10.0000`, and `> 0` potential contact pairs on mount flange `TYPE7` in `_0000.out`), plus **HyperMesh `hmbatch`** (`0 errors`) when GUI importability is needed.
 3. Run a **5 ms Engine smoke test** (in a scratch copy):
    - Confirm impactor strikes roof cleanly (`t ≈ 1.5–2.5 ms`);
-   - Confirm `|ERR| < 2%`, `DM/M < 2%`, `HE < 5% IE`;
-   - Confirm pedestal/mount weld pair relative slip `< 0.05 mm` (proves zero weld penetration!).
+   - Confirm true friction-adjusted energy error `< 2%` (note: raw `.out` negative `ERROR` of `-15% ~ -20%` during sliding + `/ADYREL` is usually **`CE_FRIC`** friction work not included in `I-ENERGY` — verify `(IE + KE + CE_FRIC - E0 - W_ext)/E_ref`, `CE_NORM ≈ 0`, and `HE/IE < 2%` in `T01`!);
+   - Confirm `DM/M` (against OHG net mass) `< 3–4%` and pedestal/mount weld pair relative slip `< 0.05 mm` (zero weld penetration!).
 
 ### Step 6: Post-Processing & Test Calibration
 After workstation solve finishes, run:

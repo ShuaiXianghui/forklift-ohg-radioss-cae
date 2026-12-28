@@ -8,11 +8,12 @@
 
 All modeling rules and templates in this repository have been verified in **Altair Radioss 2026.1** (Starter `0 ERROR(S)` + Engine smoke/full runs) under the consistent **`kg - mm - ms`** unit system (`/VERS/2022`):
 
-1. **1D Seam-Weld Springs (`/PROP/SPR_BEAM`)**: Uses `/INTER/TYPE2` with **`Spotflag = 27`**, `Ignore = 1`, `dsearch = 10.0`, and a blank Card 2 line (`0.00 mm` pedestal weld slip & lowest `DM/M`, avoiding the `>10 mm` penetration caused by `Spotflag = 25` on 1D spring weld tips), with HyperMesh default `DeltaMin/DeltaMax = ±1.25 mm` cleared to `0.0`.
+1. **1D Seam-Weld Springs (`/PROP/SPR_BEAM`)**: Uses `/INTER/TYPE2` with **`Spotflag = 27`**, `Ignore = 1`, exact **100-column `dsearch = 10.0`** (columns `81–100` for strict HyperMesh 2026.1 import), off-axis `/SKEW/FIX` (`0 × WARNING 327/432`), and a blank Card 2 line (`0.00 mm` pedestal weld slip & lowest `DM/M`, avoiding the `>10 mm` penetration caused by `Spotflag = 25` on 1D spring weld tips), with HyperMesh default `DeltaMin/DeltaMax = ±1.25 mm` cleared to `0.0`.
 2. **Ductile Steel Plasticity + BIQUAD Failure**: `/MAT/PLAS_JOHNS` + `/FAIL/BIQUAD` (`Q235 C4=0.48`, `Q355 C4=0.38`, `BS600 C4=0.25`, **`P_THICKFAIL = 0.80`**, `/FUNCT` mesh-size regularization `EL_REF = 5.0 mm`) and large-strain QEPH shells (`Ishell = 24`, **`Ismstr = 4`**, `Ish3n = 2`, `N = 5`, `Ithick = 1`, `Iplas = 1`).
-3. **True 3D Solid Pure-Hex8 Impactors**: Conformal 7-block O-Grid **`45 kg` R10-filleted cube** (`300 × 300 × 300 mm`) and **`1360 kg` heavy impactor** (`3600 × 1000 × 250 mm`) with `Isolid = 24` exact mass/inertia calibration and `/SURF/PART/EXT` contact surfaces.
-4. **10-Drop Dynamic vs Heavy Impact Control**:
-   - **Dynamic (45 kg × 10)**: SIP center + 9 points clockwise on Ø600 mm circle (`40°` spacing), `10–15 mm` gap, `Tstart = 0.0` freeze, **`Tstop = t0 + 0.5 ms`** release before contact, `80 ms/drop`, `/ADYREL` only in `45–72 ms`, non-overlapping crane-lift `/IMPVEL` in `72–79.5 ms` (`+63 mm` lift to prevent pile-up).
+3. **True 3D Solid Pure-Hex8 Impactors & HyperMesh 2026.1 Hygiene**: Conformal 7-block O-Grid **`45 kg` R10-filleted cube** (`300 × 300 × 300 mm`) and **`1360 kg` heavy impactor** (`3600 × 1000 × 250 mm`) with `Isolid = 24` exact mass/inertia calibration, supporting both standalone `/SURF/PART/EXT` and pure **`/SET/GENERAL`** (`--use-set-general`) for zero-error `hmbatch.exe` import.
+4. **10-Drop Dynamic vs Heavy Impact & Flange Contact**:
+   - **Mount Flange `TYPE7`**: Uses **`Fscalegap = 1.0` + `Inacti = 6`** (distinct slave/master `/SET/GENERAL` IDs) to prevent thick mid-surface flanges from collapsing to `0` contact pairs and dumping fake compression into bolts.
+   - **Dynamic (45 kg × 10)**: SIP center + 9 points clockwise on Ø600 mm circle (`40°` spacing), `10–15 mm` gap, `Tstart = 0.0` freeze, **`Tstop = t0 + 0.5 ms`** release before contact, **`100 ms/drop`** (Stage 10 → `1020 ms`), crane-lift **all 10 blocks** (`+60.75 mm`, frozen `Vz = 0`) at **`t_rel = 48–55.5 ms` BEFORE `/ADYREL` (`t_rel = 56 ms`)**; accounts for `CE_FRIC` friction dissipation when interpreting negative `.out` `ERROR`.
    - **Heavy Impact**: Single `250 ms` ballistic run, **NO `/ADYREL`**, full-frame `TYPE7` self-contact, exact roof geometric centerline alignment.
 
 ---
@@ -79,9 +80,9 @@ python tools/gb5143_calc.py --capacity 5000 --sip 0 1000 1050 --fwd +Y
 python tools/gen_45kg_block_hex.py --mode ten-drop --include-loads \
     --sip 0 1000 1050 --z-bottom 2050 --fwd +Y --out 03_10drop_blocks.inc
 
-# 3. Generate a 1360 kg pure-Hex8 heavy impactor centered above the roof
+# 3. Generate a 1360 kg pure-Hex8 heavy impactor centered above the roof (add --use-set-general for HM 2026.1)
 python tools/gen_1360kg_impactor_hex.py --center 0 1100 --z-bottom 2020 \
-    --out 02_impactor_1360kg.inc
+    --use-set-general --out 02_impactor_1360kg.inc
 
 # 4. Audit Starter/Engine .out logs for errors, mass scaling, energy error, and ADYREL
 python tools/radioss_audit.py --check-out ./your_run_dir
